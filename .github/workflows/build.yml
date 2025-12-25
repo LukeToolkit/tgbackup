@@ -1,38 +1,88 @@
-name: Build tgbackup (Win + macOS)
+name: Build Telegram Backup Tool
 
 on:
   push:
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest]
-
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
+          pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pyinstaller
 
-      - name: Build with PyInstaller
+      - name: Build Windows exe
         run: |
-          pyinstaller --onefile --name tgbackup tgbackup.py
+          pyinstaller tgbackup.py --onefile --name tgbackup
 
-      - name: Upload artifact
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: tgbackup-${{ matrix.os }}
-          path: |
-            dist/tgbackup*
+          name: tgbackup-windows
+          path: dist/tgbackup.exe
+
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build macOS binary
+        run: |
+          pyinstaller tgbackup.py --onefile --name tgbackup
+
+          # ---- Create .app bundle ----
+          mkdir -p tgbackup.app/Contents/MacOS
+          cp dist/tgbackup tgbackup.app/Contents/MacOS/tgbackup
+          chmod +x tgbackup.app/Contents/MacOS/tgbackup
+
+          cat > tgbackup.app/Contents/Info.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+           "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>tgbackup</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.luke.tgbackup</string>
+            <key>CFBundleName</key>
+            <string>tgbackup</string>
+            <key>CFBundleVersion</key>
+            <string>1.0</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: tgbackup-macos
+          path: tgbackup.app
